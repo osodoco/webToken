@@ -97,3 +97,6 @@ Cualquier servidor estático vale, por ejemplo `python -m http.server 8080` dent
 - `js/profiles.js`: foto, guardar y cargar perfil, y descarga de datos de un jugador.
 - `vendor/`: PeerJS, Chart.js y el generador de QR (copias locales).
 - `helper/atajos.py` y `.github/workflows/atajos-exe.yml`: el programa de atajos y su compilación automática.
+
+
+> **Actualizar la web:** al subir una versión nueva, cambia el `?v=...` de los `<link>` y `<script>` de `index.html` (por ejemplo a la fecha). Así el navegador no se queda con archivos viejos de la caché.
