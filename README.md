@@ -66,6 +66,17 @@ Combina dos cosas:
 
 La cuenta atrás es la menor de las dos. El tiempo de bus y aterrizaje ya está dentro de la curva (los primeros tramos tienen pocos cofres) y la cola está en M, así que la fórmula no puede recomendar quedarse un tiempo absurdamente corto. Necesita 3 partidas terminadas.
 
+
+### Tiempo para conseguir el token
+
+Al comparar sesiones aparece el panel **Tiempo para conseguir el token**. Cada cofre se trata como un intento independiente con probabilidad 1/N (por defecto 1 entre 137.500, dato orientativo de la comunidad; en las Horas del Tesoro se puede poner 1 entre 68.750 o cualquier valor). Con el ritmo de cada sesión (cofres/min reales contando la cola, o solo en partida) se calcula:
+
+- Cuántos cofres y cuánto tiempo hacen falta para tener un **1 %, 10 %, 50 % y 90 %** de probabilidad.
+- La **probabilidad de conseguirlo en una sesión** de X horas, con la opción de indicar cuántas de esas horas son «hora de poder» y su probabilidad.
+- Una gráfica de probabilidad frente al tiempo, con esos cuatro puntos marcados.
+
+El token se comparte en el escuadrón, así que cuentan los cofres de los cuatro. Los ajustes se guardan en el navegador.
+
 ## Si alguien no consigue conectarse
 - Comprobad que el host tiene la web abierta y que el código es correcto.
 - Algunas redes muy restrictivas (wifi de universidad o empresa, algunos datos móviles) bloquean las conexiones directas entre navegadores. Probad con otra red. Si os pasa a menudo, se puede añadir un servidor TURN.

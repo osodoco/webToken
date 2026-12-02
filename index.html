@@ -103,6 +103,22 @@
       <div class="panel"><h3>Tiempo de sesión (horas)</h3><div class="cwrap sm"><canvas id="cmpTime"></canvas></div></div>
     </div>
     <div class="panel"><h3>Medias históricas <span class="muted">con la salida recomendada de cada una</span></h3><div class="cwrap"><canvas id="cmpCurves"></canvas></div></div>
+    <div class="panel tok">
+      <h3>Tiempo para conseguir el token <span class="muted">estimación según el ritmo de cada sesión</span></h3>
+      <div class="tok-ctl">
+        <label class="field">Probabilidad por cofre
+          <select id="tokPreset"><option value="137500">Normal (1/137.500)</option><option value="68750">Hora del tesoro (1/68.750)</option><option value="custom">Personalizada…</option></select></label>
+        <label class="field">1 entre <input id="tokOdds" type="number" min="2" step="1"></label>
+        <label class="field">Duración de la sesión (h) <input id="tokDur" type="number" min="0" step="0.5"></label>
+        <label class="field">…de ellas con hora de poder (h) <input id="tokBoostH" type="number" min="0" step="0.5"></label>
+        <label class="field">Prob. en hora de poder: 1 entre <input id="tokBoostN" type="number" min="2" step="1"></label>
+        <label class="field">Ritmo
+          <select id="tokBasis"><option value="queue">Real, contando la cola</option><option value="match">Solo tiempo en partida</option></select></label>
+      </div>
+      <div id="tokTable" class="table-wrap"></div>
+      <div class="cwrap"><canvas id="tokCurve"></canvas></div>
+      <p class="muted small" id="tokNote"></p>
+    </div>
   </div>
 </section>
 

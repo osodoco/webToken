@@ -82,4 +82,92 @@ function renderCompare() {
   const o = baseOpts('Minutos en partida', 'Cofres acumulados (media)');
   o.scales.x.type = 'linear'; o.scales.x.min = 0;
   upsert('cmpCurves', { type: 'line', data: { datasets: ds }, options: o });
+  renderToken();
+}
+
+// ---------- tiempo hasta el token ----------
+const TOK_Q = [0.01, 0.10, 0.50, 0.90];
+const tokCfg = Object.assign({ N: Stats.TOKEN_ODDS, dur: 2, boostH: 0, boostN: 68750, basis: 'queue' }, store.get('fc_token', {}));
+function fmtLong(min) {
+  if (!Number.isFinite(min)) return '—';
+  if (min < 1) return '<1 min';
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  if (h >= 48) { const d = Math.floor(h / 24); return `${d} d ${h % 24} h`; }
+  return h ? `${h} h ${m} min` : `${m} min`;
+}
+const fmtN = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fmtPct = (p) => (p < 0.001 ? '<0,1 %' : p > 0.999 ? '>99,9 %' : (p * 100).toFixed(p < 0.1 ? 1 : 0).replace('.', ',') + ' %');
+
+function readTokInputs() {
+  const num = (id, d, min) => { const v = parseFloat($(id).value); return Number.isFinite(v) && v >= min ? v : d; };
+  tokCfg.N = Math.max(2, num('tokOdds', Stats.TOKEN_ODDS, 2));
+  tokCfg.dur = num('tokDur', 0, 0);
+  tokCfg.boostN = Math.max(2, num('tokBoostN', 68750, 2));
+  tokCfg.boostH = Math.min(num('tokBoostH', 0, 0), tokCfg.dur);
+  tokCfg.basis = $('tokBasis').value;
+  store.set('fc_token', tokCfg);
+}
+function syncTokInputs() {
+  $('tokOdds').value = tokCfg.N; $('tokDur').value = tokCfg.dur; $('tokBoostH').value = tokCfg.boostH;
+  $('tokBoostN').value = tokCfg.boostN; $('tokBasis').value = tokCfg.basis;
+  $('tokPreset').value = ['137500', '68750'].includes(String(tokCfg.N)) ? String(tokCfg.N) : 'custom';
+}
+['tokOdds', 'tokDur', 'tokBoostH', 'tokBoostN'].forEach((id) => { $(id).oninput = () => { readTokInputs(); if (id === 'tokOdds') syncTokInputs.preset(); renderToken(); }; });
+syncTokInputs.preset = () => { $('tokPreset').value = ['137500', '68750'].includes(String(tokCfg.N)) ? String(tokCfg.N) : 'custom'; };
+$('tokBasis').onchange = () => { readTokInputs(); renderToken(); };
+$('tokPreset').onchange = () => {
+  if ($('tokPreset').value !== 'custom') { $('tokOdds').value = $('tokPreset').value; readTokInputs(); renderToken(); }
+  else $('tokOdds').focus();
+};
+syncTokInputs();
+
+function renderToken() {
+  if (!cmpSets.length) return;
+  const N = tokCfg.N, durMin = tokCfg.dur * 60, boostMin = tokCfg.boostH * 60, normMin = durMin - boostMin;
+  const rates = cmpSets.map((d) => Stats.effectiveRate(d.sum, tokCfg.basis === 'queue'));
+  const need = TOK_Q.map((q) => Stats.chestsForProb(q, N));
+  const mins = need.map((n) => rates.map((r) => (r > 0 ? n / r : Infinity)));
+
+  const t = $('tokTable'); t.textContent = '';
+  const best = (vals) => { const v = vals.filter(Number.isFinite); return v.length > 1 && !v.every((x) => x === v[0]) ? Math.min(...v) : null; };
+  const rows = TOK_Q.map((q, i) => {
+    const b = best(mins[i]);
+    return el('tr', {}, el('td', {}, `${Math.round(q * 100)} %`), el('td', {}, fmtN(need[i])),
+      mins[i].map((m) => el('td', { class: b != null && m === b ? 'best' : '' }, fmtLong(m) + (b != null && m === b ? ' ★' : ''))));
+  });
+  if (durMin > 0) {
+    const probs = rates.map((r) => Stats.probInSession(r, normMin, N, boostMin, tokCfg.boostN));
+    const bp = (() => { const v = probs; return v.length > 1 && !v.every((x) => x === v[0]) ? Math.max(...v) : null; })();
+    rows.push(el('tr', { class: 'sep' }, el('td', {}, `En ${tokCfg.dur} h de sesión`), el('td', {}, '—'),
+      probs.map((p) => el('td', { class: bp != null && p === bp ? 'best' : '' }, fmtPct(p) + (bp != null && p === bp ? ' ★' : '')))));
+    rows.push(el('tr', {}, el('td', {}, 'Cofres en esa sesión'), el('td', {}, '—'), rates.map((r) => el('td', {}, fmtN(r * durMin)))));
+  }
+  rows.push(el('tr', { class: 'sep' }, el('td', {}, 'Ritmo usado'), el('td', {}, '—'), rates.map((r) => el('td', {}, r ? f1(r) + ' cofres/min' : 'sin datos'))));
+  t.append(el('table', {}, el('tr', {}, el('th', {}, 'Probabilidad de tenerlo'), el('th', {}, 'Cofres abiertos'),
+    cmpSets.map((d, i) => el('th', {}, el('span', { class: 'swatch', style: `background:${cmpColor(i)}` }), d.name))), rows));
+
+  // curva: probabilidad acumulada frente a horas
+  const hMax = Math.max(...mins[3].filter(Number.isFinite), 1) / 60 * 1.05;
+  const U = hMax > 72 ? 24 : 1, uName = U === 24 ? 'Días' : 'Horas'; // eje en días si es muy largo
+  const ds = [];
+  cmpSets.forEach((d, i) => {
+    if (!rates[i]) return;
+    const pts = [];
+    for (let k = 0; k <= 80; k++) { const h = hMax * k / 80; pts.push({ x: +(h / U).toFixed(3), y: +(Stats.probAfter(rates[i] * h * 60, N) * 100).toFixed(2) }); }
+    ds.push({ label: d.name, data: pts, borderColor: cmpColor(i), borderWidth: 2.5, pointRadius: 0, tension: .2 });
+    ds.push({ label: '· marcas ' + d.name, data: TOK_Q.map((q, j) => ({ x: +(mins[j][i] / 60 / U).toFixed(3), y: q * 100 })), borderColor: cmpColor(i),
+      backgroundColor: cmpColor(i), showLine: false, pointRadius: 5, pointStyle: 'rectRot' });
+  });
+  if (tokCfg.dur > 0 && tokCfg.dur <= hMax) ds.push({ label: `· sesión ${tokCfg.dur} h`, data: [{ x: tokCfg.dur / U, y: 0 }, { x: tokCfg.dur / U, y: 100 }],
+    borderColor: '#8b9bbd', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 });
+  const o = baseOpts(uName + ' jugando', 'Probabilidad de tener el token (%)');
+  o.scales.x.type = 'linear'; o.scales.x.min = 0; o.scales.y.max = 100;
+  o.plugins.legend.labels.filter = (it) => !it.text.startsWith('·');
+  upsert('tokCurve', { type: 'line', data: { datasets: ds }, options: o });
+
+  const profiles = cmpSets.some((d) => d.kind === 'profile');
+  $('tokNote').textContent = `Cada cofre es un intento independiente (1 entre ${fmtN(N)}), así que la probabilidad sube con los cofres pero nunca llega al 100 %. `
+    + 'El token se comparte con el escuadrón, por eso cuentan los cofres de los cuatro. '
+    + (profiles ? 'Los archivos de jugador solo incluyen los cofres de esa persona, así que su tiempo sale mayor que el del escuadrón. ' : '')
+    + 'La probabilidad real no es oficial: cámbiala arriba si hay una hora de poder.';
 }

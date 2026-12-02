@@ -107,6 +107,22 @@
     };
   }
 
+  // ---------- tiempo hasta el token ----------
+  // Cada cofre es un intento independiente con probabilidad p = 1/N. El token se comparte en el escuadrón.
+  const TOKEN_ODDS = 137500;     // orientativo (guías de la comunidad); sube en las Horas del Tesoro
+  const lnMiss = (N) => Math.log1p(-1 / N);                       // ln(1 - p)
+  const chestsForProb = (q, N) => Math.log(1 - q) / lnMiss(N);    // cofres para llegar a probabilidad q
+  const probAfter = (n, N) => 1 - Math.exp(n * lnMiss(N));        // probabilidad tras n cofres
+  // probabilidad de token en una sesión: normMin minutos a 1/N y boostMin minutos a 1/boostN, con `rate` cofres/min
+  const probInSession = (rate, normMin, N, boostMin = 0, boostN = N) =>
+    1 - Math.exp(rate * (normMin * lnMiss(N) + boostMin * lnMiss(boostN)));
+  // cofres/min reales: incluye la cola entre partidas (mm medio, o DEFAULT_MM si no hay datos)
+  function effectiveRate(sum, withQueue = true) {
+    if (!sum.matches || !sum.chests) return 0;
+    const t = sum.time + (withQueue ? sum.matches * (sum.avgMM != null ? sum.avgMM : DEFAULT_MM) : 0);
+    return t > 0 ? sum.chests / (t / 60000) : 0;
+  }
+
   // ---------- archivo .fnct ----------
   // "FNCT" | versión (1 byte) | compresión (1 byte: 1 = gzip) | JSON
   // JSON: { kind: "room", name, sessions } o { kind: "profile", name, binds, photo, history }
@@ -141,5 +157,5 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
-  global.Stats = { BIN, MIN_MATCHES, WINDOW, perMin, chestsOf, estimateFrom, curveAt, marginal, live, summarize, encode, decode, readFile, download };
+  global.Stats = { BIN, MIN_MATCHES, WINDOW, perMin, chestsOf, estimateFrom, curveAt, marginal, live, summarize, TOKEN_ODDS, chestsForProb, probAfter, probInSession, effectiveRate, encode, decode, readFile, download };
 })(window);
