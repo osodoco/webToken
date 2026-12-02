@@ -72,7 +72,37 @@
       <input id="joinCode" maxlength="6" placeholder="CÓDIGO" autocomplete="off" spellcheck="false">
       <button class="btn blue big" type="submit">Unirse</button>
     </form>
+    <div class="or"><span>o analiza datos guardados</span></div>
+    <button id="compareBtn" class="btn purple big">📊 Comparar sesiones</button>
     <div id="recent" class="recent"></div>
+  </div>
+</section>
+
+<!-- ================= COMPARAR SESIONES ================= -->
+<section id="compare" class="compare hidden">
+  <header class="cmp-head">
+    <button id="cmpBack" class="btn ghost small">← Inicio</button>
+    <div class="title-box"><h1 class="title">Comparar sesiones</h1><div class="subtitle">¿Qué táctica rinde más?</div></div>
+    <span></span>
+  </header>
+  <div class="panel cmp-load">
+    <div class="row wrap">
+      <button id="cmpAdd" class="btn gold">＋ Añadir archivos .fnct</button>
+      <input type="file" id="cmpInput" accept=".fnct,application/octet-stream" multiple hidden>
+      <span class="muted small">Puedes cargar archivos de sala (todo el equipo) o de jugador (perfil). Cada archivo es una columna de la comparación y se llama como el archivo.</span>
+    </div>
+    <div id="cmpChips" class="chips"></div>
+  </div>
+  <p id="cmpEmpty" class="muted cmp-empty">Carga al menos un archivo para empezar. Por ejemplo, <i>tactica-norte.fnct</i> y <i>tactica-sur.fnct</i>.</p>
+  <div id="cmpBody" class="hidden">
+    <div class="panel"><h3>Resumen</h3><div id="cmpTable" class="table-wrap"></div></div>
+    <div class="cmp-bars">
+      <div class="panel"><h3>Cofres totales</h3><div class="cwrap sm"><canvas id="cmpChests"></canvas></div></div>
+      <div class="panel"><h3>Media cofres/min</h3><div class="cwrap sm"><canvas id="cmpCpm"></canvas></div></div>
+      <div class="panel"><h3>Partidas jugadas</h3><div class="cwrap sm"><canvas id="cmpMatches"></canvas></div></div>
+      <div class="panel"><h3>Tiempo de sesión (horas)</h3><div class="cwrap sm"><canvas id="cmpTime"></canvas></div></div>
+    </div>
+    <div class="panel"><h3>Medias históricas <span class="muted">con la salida recomendada de cada una</span></h3><div class="cwrap"><canvas id="cmpCurves"></canvas></div></div>
   </div>
 </section>
 
@@ -135,6 +165,7 @@
       <div class="view-title">
         <h2 id="viewTitle">Equipo</h2>
         <button id="replayBtn" class="btn ghost small">▶ Resumen de la partida anterior</button>
+        <button id="playerDlBtn" class="btn ghost small hidden">⬇ Descargar datos del jugador</button>
       </div>
 
       <div class="kpis-main">
@@ -159,14 +190,17 @@
       </div>
 
       <div class="charts">
-        <div class="panel wide"><h3>Partida actual: cofres acumulados <span class="muted">vs. media histórica</span></h3><div class="cwrap"><canvas id="chCurve"></canvas></div></div>
+        <div class="panel wide"><h3>Partida actual: cofres acumulados <span class="muted">vs. media histórica</span></h3><div class="cwrap"><canvas id="chCurve"></canvas></div>
+          <div class="row wrap refs"><button id="refAdd" class="btn ghost small">＋ Comparar con otra sesión</button><input type="file" id="refInput" accept=".fnct,application/octet-stream" multiple hidden>
+            <span id="refChips" class="chips"></span></div></div>
         <div class="panel"><svg class="p-icon"><use href="#i-chest"/></svg><h3>Cofres totales por partida</h3><div class="cwrap"><canvas id="chPerMatch"></canvas></div></div>
         <div class="panel"><svg class="p-icon coin"><use href="#i-coin"/></svg><h3>Cofres por minuto por partida</h3><div class="cwrap"><canvas id="chCpm"></canvas></div></div>
       </div>
     </section>
 
     <section id="historyView" class="hidden">
-      <div class="view-title"><h2>Historial</h2><span class="muted">Las partidas descartadas no cuentan para ninguna estadística ni para el tiempo estimado.</span></div>
+      <div class="view-title"><h2>Historial</h2><span class="muted">Las partidas descartadas no cuentan para ninguna estadística ni para el tiempo estimado.</span>
+        <a class="btn ghost small" id="histCompare" target="_blank" rel="noopener">📊 Comparar sesiones guardadas</a></div>
       <div class="panel"><h3>Comparativa de sesiones</h3><div class="cwrap"><canvas id="chSessions"></canvas></div><div id="sessionTable" class="table-wrap"></div></div>
       <div id="historyList"></div>
     </section>
@@ -179,7 +213,8 @@
     <h2>¿Quién eres?</h2>
     <p class="muted">El perfil 1 es el host (quien creó la sala).</p>
     <div id="slotChoices" class="slot-choices"></div>
-    <button id="spectateBtn" class="btn ghost">Solo mirar</button>
+    <div class="row wrap"><button id="slotProfileBtn" class="btn ghost">📂 Cargar mi perfil guardado</button><span id="slotProfileName" class="muted small"></span><span class="grow"></span>
+      <button id="spectateBtn" class="btn ghost">Solo mirar</button></div>
   </div>
 </div>
 
@@ -187,7 +222,19 @@
 <div class="modal hidden" id="settingsModal">
   <div class="dialog">
     <h2>Ajustes del perfil</h2>
-    <label class="field">Nombre<input id="nameInput" maxlength="20"></label>
+    <div class="photo-row">
+      <div id="photoPreview" class="avatar big"></div>
+      <div class="grow">
+        <label class="field">Nombre<input id="nameInput" maxlength="20"></label>
+        <div class="row wrap"><button id="photoBtn" class="btn ghost small">🖼 Cambiar foto</button><button id="photoDel" class="btn ghost small">Quitar foto</button>
+          <input type="file" id="photoInput" accept="image/*" hidden></div>
+      </div>
+    </div>
+    <div class="row wrap profile-io">
+      <button id="profileSave" class="btn ghost small">💾 Guardar mi perfil</button>
+      <button id="profileLoad" class="btn ghost small">📂 Cargar perfil</button>
+      <span class="muted small">Guarda nombre, foto, teclas e historial de cofres en un archivo para usarlo en futuras salas.</span>
+    </div>
     <div class="field">Tecla para sumar cofre <button id="bindChest" class="bind"></button></div>
     <div class="field">Tecla para deshacer <button id="bindUndo" class="bind"></button></div>
     <p class="muted small">Pulsa el botón y luego una tecla o un botón del ratón (rueda o laterales). Esc cancela.
@@ -212,6 +259,17 @@
   </div>
 </div>
 
+<!-- Pedir un nombre -->
+<div class="modal hidden" id="askModal">
+  <form class="dialog" id="askForm">
+    <h2 id="askTitle">Nombre</h2>
+    <p id="askHelp" class="muted small"></p>
+    <label class="field"><input id="askInput" maxlength="60" autocomplete="off"></label>
+    <div class="row"><span class="grow"></span><button type="button" id="askCancel" class="btn ghost">Cancelar</button><button class="btn purple">Aceptar</button></div>
+  </form>
+</div>
+<input type="file" id="profileInput" accept=".fnct,application/octet-stream" hidden>
+
 <!-- Resumen animado -->
 <div class="modal hidden" id="replayModal">
   <div class="dialog wide">
@@ -228,6 +286,10 @@
 <script src="vendor/qrcode.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/net.js"></script>
+<script src="js/stats.js"></script>
 <script src="js/app.js"></script>
+<script src="js/compare.js"></script>
+<script src="js/profiles.js"></script>
+<script>boot();</script>
 </body>
 </html>

@@ -29,6 +29,8 @@
       pauseStartedAt: null,
       current: newSession(now),
       sessions: [],
+      photos: Array(SLOTS).fill(null),                      // foto de perfil (data URL pequeña)
+      playerHistory: Array.from({ length: SLOTS }, () => []), // historial personal cargado desde un archivo de perfil
       sessionsRev: 0, // cambia cuando cambia el historial archivado (para no reenviarlo siempre)
     };
   }
@@ -112,6 +114,29 @@
       const b = msg.binds || {};
       room.profiles[slot].binds = { chest: clampStr(b.chest, 24) || 'F8', undo: clampStr(b.undo, 24) || 'F7' };
     },
+    photo(room, slot, msg) {
+      if (msg.photo === null) { room.photos[slot] = null; room.sessionsRev++; return; }
+      if (!validPhoto(msg.photo)) return 'Imagen no válida';
+      room.photos[slot] = msg.photo; room.sessionsRev++;
+    },
+    loadProfile(room, slot, msg) {
+      const name = clampStr(msg.name, 20);
+      if (name) room.profiles[slot].name = name;
+      if (msg.binds) actions.binds(room, slot, { binds: msg.binds });
+      if (validPhoto(msg.photo)) room.photos[slot] = msg.photo;
+      const known = new Set([room.current.id, ...room.sessions.map((s) => s.id), ...room.playerHistory[slot].map((s) => s.id)]);
+      let added = 0;
+      for (const raw of (Array.isArray(msg.history) ? msg.history : []).slice(0, 300)) {
+        const s = sanitizeSession(raw);
+        if (!s || known.has(s.id)) continue;
+        s.matches.forEach((m) => { m.chests = m.chests.filter((c) => c[0] === 0); });
+        if (!s.matches.length) continue;
+        room.playerHistory[slot].push(s); known.add(s.id); added++;
+      }
+      room.playerHistory[slot].sort((a, b) => a.startedAt - b.startedAt);
+      room.sessionsRev++;
+      return { info: `Perfil cargado${added ? ` con ${added} sesiones de historial` : ''}` };
+    },
     import(room, slot, msg) {
       if (slot !== HOST) return 'Solo el host puede cargar datos';
       const incoming = Array.isArray(msg.sessions) ? msg.sessions.slice(0, 500) : null;
@@ -132,6 +157,9 @@
     },
   };
 
+  const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+  const validPhoto = (p) => typeof p === 'string' && p.length < 80000 && PHOTO_RE.test(p);
+
   function sanitizeSession(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const matches = (Array.isArray(raw.matches) ? raw.matches : []).slice(0, 2000).map((m, i) => {
@@ -141,7 +169,7 @@
         .map((c) => [c[0], Math.max(0, c[1])]);
       return { id: clampStr(m.id, 32) || uid(), n: i + 1, start: m.start, end: num(m.end), dur: Math.max(0, m.dur), pausedMs: num(m.pausedMs) || 0, mm: num(m.mm), chests, excluded: !!m.excluded };
     }).filter(Boolean);
-    return { id: clampStr(raw.id, 32) || uid(), startedAt: num(raw.startedAt) || Date.now(), endedAt: num(raw.endedAt), pausedMs: num(raw.pausedMs) || 0, matches, phase: 'lobby', lobbySince: 0, lobbyPausedMs: 0, imported: true };
+    return { id: clampStr(raw.id, 40) || uid(), name: clampStr(raw.name, 60) || undefined, startedAt: num(raw.startedAt) || Date.now(), endedAt: num(raw.endedAt), pausedMs: num(raw.pausedMs) || 0, matches, phase: 'lobby', lobbySince: 0, lobbyPausedMs: 0, imported: true };
   }
 
   /** Aplica una acción. Devuelve { error } , { info } o {}. */
@@ -158,8 +186,10 @@
   function restore(raw, code) {
     if (!raw || raw.id !== code || !raw.current || !Array.isArray(raw.sessions)) return null;
     raw.sessionsRev = (raw.sessionsRev || 0) + 1;
+    if (!Array.isArray(raw.photos)) raw.photos = Array(SLOTS).fill(null);
+    if (!Array.isArray(raw.playerHistory)) raw.playerHistory = Array.from({ length: SLOTS }, () => []);
     return raw;
   }
 
-  global.Engine = { SLOTS, HOST, randCode, uid, newRoom, apply, restore, currentMatch, ALPHABET };
+  global.Engine = { SLOTS, HOST, randCode, uid, newRoom, apply, restore, currentMatch, ALPHABET, validPhoto };
 })(window);

@@ -19,8 +19,10 @@
   }
 
   function publicState(room, you, includeSessions) {
-    const { keys, sessions, ...rest } = room;
-    return { t: 'state', now: Date.now(), room: { ...rest, sessions: includeSessions ? sessions : null }, you };
+    // los datos pesados (historial, fotos) solo se envían cuando cambian
+    const { keys, sessions, photos, playerHistory, ...rest } = room;
+    const heavy = includeSessions ? { sessions, photos, playerHistory } : { sessions: null, photos: null, playerHistory: null };
+    return { t: 'state', now: Date.now(), room: { ...rest, ...heavy }, you };
   }
 
   // ---------------- HOST ----------------
@@ -131,7 +133,7 @@
   class GuestNet {
     constructor(code, clientId, handlers, controller) {
       this.code = code; this.clientId = clientId; this.h = handlers; this.controller = controller || null;
-      this.sessions = []; this.isHost = false; this.conn = null; this.retry = null; this.ever = false;
+      this.heavy = { sessions: [], photos: [], playerHistory: [[], [], [], []] }; this.isHost = false; this.conn = null; this.retry = null; this.ever = false;
     }
     start() {
       const peer = new Peer(peerOptions());
@@ -162,8 +164,8 @@
       conn.on('data', (msg) => {
         if (!msg || typeof msg !== 'object') return;
         if (msg.t === 'state') {
-          if (Array.isArray(msg.room.sessions)) this.sessions = msg.room.sessions;
-          msg.room.sessions = this.sessions;
+          if (Array.isArray(msg.room.sessions)) this.heavy = { sessions: msg.room.sessions, photos: msg.room.photos || [], playerHistory: msg.room.playerHistory || [[], [], [], []] };
+          Object.assign(msg.room, this.heavy);
           this.h.onState(msg);
         } else if (msg.t === 'error') this.h.onError(String(msg.msg));
         else if (msg.t === 'info') this.h.onInfo(String(msg.msg));

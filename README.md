@@ -38,13 +38,23 @@ Es normal que salgan estos avisos:
 
 El programa solo acepta conexiones desde tu propio PC y desde webs alojadas en `*.github.io` o `localhost`. No envía nada a internet.
 
-## Datos
-- Se guardan en el navegador del host. Si borra los datos del navegador, se pierden: usad **Guardar datos** (archivo `.fnct`) de vez en cuando.
-- **Cargar datos** añade al histórico global las sesiones de un `.fnct` (también sirve para pasar la sala a otro PC: crea una sala nueva y carga el archivo).
-- Formato `.fnct`: `"FNCT"` + versión (1 byte) + compresión (1 byte, 1 = gzip) + JSON.
+## Datos, sesiones y perfiles
+- Los datos viven en el navegador del host. Usad **Guardar datos** de vez en cuando: pide un **nombre de sesión** (por ejemplo `tactica-norte`), que será el nombre del archivo `.fnct` y el que aparezca al comparar.
+- **Cargar datos** (host) añade al histórico de la sala las sesiones de un archivo. También sirve para pasar la sala a otro PC.
+- **Perfil de jugador** (en *Ajustes y teclas*): foto, nombre, teclas y todo tu historial de cofres. **Guardar mi perfil** lo descarga y **Cargar perfil** (o *Cargar mi perfil guardado* al elegir hueco) lo aplica en cualquier sala. Tu historial personal se suma a tu curva media en tu vista de perfil, pero no a la del equipo.
+- **Descargar datos del jugador**: en la vista de cualquier perfil hay un botón para bajar sus datos (el mismo formato que un perfil).
+
+## Comparar sesiones
+- Desde el inicio, **Comparar sesiones**, o desde *Historial* → *Comparar sesiones guardadas*. No hace falta sala ni conexión.
+- Carga varios `.fnct`, de sala o de jugador. Cada archivo es una columna y se llama como el archivo. Verás una tabla resumen (★ = mejor valor), barras de cofres totales, cofres/min, partidas y horas de sesión, y las **medias históricas superpuestas con la salida recomendada de cada una**.
+- Dentro de la sala, bajo la gráfica de la partida actual, **＋ Comparar con otra sesión** añade la media de otro archivo como línea de referencia (solo en tu navegador). Así puedes tener una sesión «congelada» de base y probar una táctica nueva contra ella.
 
 ## Tiempo estimado en partida
-Se calcula con la curva media de cofres acumulados de todas las partidas no descartadas, en tramos de 30 s y contando solo las partidas que seguían vivas en cada tramo, y con el matchmaking medio M. El momento recomendado para salir es el T que maximiza `cofres(T) / (T + M)`, es decir, los cofres por minuto a largo plazo contando las colas (el *teorema del valor marginal*). Aparece a partir de 3 partidas terminadas.
+Combina dos cosas:
+1. **El óptimo histórico T\***. Con la curva media de cofres acumulados (tramos de 30 s, contando solo las partidas que seguían vivas) y el matchmaking medio M, T\* es el minuto que maximiza `cofres(T) / (T + M)`, es decir, el rendimiento de una partida nueva contando la cola (R, cofres/min). A partir de T\*, lo que suele quedar por sacar rinde menos que empezar otra, **por buen ritmo que llevéis**: un buen ritmo nunca alarga la recomendación.
+2. **El ritmo real**. Se comparan los cofres de los últimos 2 minutos con lo que suele pasar en ese mismo tramo (factor k, como mucho 1). Si con ese ritmo lo que queda por sacar (`k × ritmo histórico de los próximos 2 min`) cae por debajo de R, la salida se adelanta, y si ya ha caído, «¡A OTRA!».
+
+La cuenta atrás es la menor de las dos. El tiempo de bus y aterrizaje ya está dentro de la curva (los primeros tramos tienen pocos cofres) y la cola está en M, así que la fórmula no puede recomendar quedarse un tiempo absurdamente corto. Necesita 3 partidas terminadas.
 
 ## Si alguien no consigue conectarse
 - Comprobad que el host tiene la web abierta y que el código es correcto.
@@ -53,10 +63,16 @@ Se calcula con la curva media de cofres acumulados de todas las partidas no desc
 ## Probarla en local
 Cualquier servidor estático vale, por ejemplo `python -m http.server 8080` dentro de esta carpeta, y después abre `http://localhost:8080`.
 
+## Formato `.fnct`
+`"FNCT"` + versión (1 byte) + compresión (1 byte, 1 = gzip) + JSON. El JSON tiene `kind: "room"` (sesiones del equipo) o `kind: "profile"` (nombre, teclas, foto e historial del jugador).
+
 ## Estructura
 - `index.html`, `css/style.css`: interfaz.
 - `js/engine.js`: reglas de la sala (lo que antes hacía el servidor; ahora lo ejecuta el host).
 - `js/net.js`: conexión P2P (host e invitados).
-- `js/app.js`: pantallas, estadísticas, gráficas, resumen, guardar y cargar, mando y atajos.
+- `js/stats.js`: curva media, salida recomendada (histórica y en vivo), resúmenes y formato `.fnct`.
+- `js/app.js`: sala, estadísticas, gráficas, resumen, guardar y cargar, mando y atajos.
+- `js/compare.js`: modo comparar sesiones.
+- `js/profiles.js`: foto, guardar y cargar perfil, y descarga de datos de un jugador.
 - `vendor/`: PeerJS, Chart.js y el generador de QR (copias locales).
 - `helper/atajos.py` y `.github/workflows/atajos-exe.yml`: el programa de atajos y su compilación automática.

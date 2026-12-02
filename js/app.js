@@ -2,9 +2,8 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const COLORS = ['#f5c542', '#38c6f4', '#f472b6', '#34d399'];
-const BIN = 30000;               // 30 s por tramo para la curva media
-const MIN_MATCHES_FOR_ETA = 3;
-const DEFAULT_MM = 75000;        // matchmaking supuesto si aún no hay datos
+const MIN_MATCHES_FOR_ETA = Stats.MIN_MATCHES;
+const REF_COLORS = ['#a78bfa', '#fb923c', '#f472b6', '#22d3ee', '#a3e635', '#e879f9', '#facc15', '#60a5fa'];
 const HELPER_URL = 'http://127.0.0.1:47800';
 const CODE_RE = /^[A-Z0-9]{6}$/;
 
@@ -70,6 +69,7 @@ function addRecent(code, host) {
 
 // ================= ARRANQUE =================
 function boot() {
+  if (params.has('comparar')) return startCompare();
   if (!CODE_RE.test(ROOM_ID)) return showLanding();
   if (params.get('mando') !== null) return startController();
   $('app').classList.remove('hidden');
@@ -88,6 +88,8 @@ function boot() {
     banner('Conectando con la sala…');
   }
   net.start();
+  renderRefChips();
+  $('histCompare').href = baseUrl() + '?comparar' + (params.get('peer') ? '&peer=' + params.get('peer') : '');
   if (store.get('fc_helper')) connectHelper();
 }
 
@@ -120,6 +122,7 @@ function showLanding() {
     }
   }
 }
+$('compareBtn').onclick = () => { location.href = baseUrl() + '?comparar' + (params.get('peer') ? '&peer=' + params.get('peer') : ''); };
 $('createBtn').onclick = () => {
   const code = Engine.randCode();
   store.set('fc_host_' + code, true);
@@ -148,7 +151,7 @@ let firstState = true;
 function onState(msg) {
   offset = msg.now - Date.now();
   const prevCount = room ? matchChests(currentMatch(), 'global').length : 0;
-  room = msg.room; me = msg.you; occupied = msg.occupied || occupied;
+  room = msg.room; me = msg.you; occupied = msg.occupied || occupied; stateVersion++;
   if (!me.host) {
     if (me.slot >= 0) store.set('fc_slot_' + ROOM_ID, me.slot);
     // tras una reconexión (p. ej. el host recarga la página) recupera su perfil automáticamente
@@ -159,6 +162,7 @@ function onState(msg) {
     if (!$('slotModal').classList.contains('hidden')) renderSlotChoices();
   }
   firstState = false;
+  applyPendingProfile();
   if (matchChests(currentMatch(), 'global').length > prevCount) { const b = $('chestBtn'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
   pushHelperBinds();
   render();
@@ -202,30 +206,21 @@ function sessionStats(s, who) {
   };
 }
 
-// Curva media condicionada y momento óptimo para salir:
-// maximiza cofres esperados / (tiempo en partida + matchmaking)  — teorema del valor marginal.
+// Historial que alimenta la curva media: partidas de la sala + (en un perfil) su historial personal cargado.
+let stateVersion = 0;
+const estCache = new Map();
+function historyMatches(who) {
+  const ms = allSessions().flatMap((s) => s.matches);
+  if (who === 'global' || !room.playerHistory) return ms;
+  const own = new Set(allSessions().map((s) => s.id));
+  const extra = (room.playerHistory[who] || []).filter((s) => !own.has(s.id))
+    .flatMap((s) => s.matches.map((m) => ({ ...m, chests: m.chests.map((c) => [who, c[1]]) })));
+  return ms.concat(extra);
+}
 function estimate(who = 'global') {
-  const ms = allSessions().flatMap(completed).filter((m) => m.dur > 0);
-  const mmList = allSessions().flatMap((s) => s.matches).filter((m) => !m.excluded && m.mm != null).map((m) => m.mm);
-  const M = mmList.length ? mmList.reduce((a, b) => a + b, 0) / mmList.length : DEFAULT_MM;
-  const res = { ready: false, n: ms.length, M, mmMeasured: mmList.length > 0, curve: [] };
-  if (!ms.length) return res;
-  const bins = Math.ceil(Math.max(...ms.map((m) => m.dur)) / BIN);
-  let cum = 0, best = null;
-  for (let k = 0; k < bins; k++) {
-    const alive = ms.filter((m) => m.dur > k * BIN);
-    if (!alive.length) break;
-    let cnt = 0;
-    for (const m of alive) for (const c of matchChests(m, who)) if (Math.floor(c[1] / BIN) === k) cnt++;
-    cum += cnt / alive.length;
-    const T = (k + 1) * BIN;
-    res.curve.push({ t: T, c: cum, alive: alive.length });
-    if (alive.length >= 2) { const v = cum / (T + M); if (!best || v > best.v) best = { v, T, c: cum }; }
-  }
-  if (best && ms.length >= MIN_MATCHES_FOR_ETA) {
-    res.ready = true; res.T = best.T; res.expected = best.c; res.longRate = best.v * 60000; res.lostInMM = res.longRate * (M / 60000);
-  }
-  return res;
+  const k = stateVersion + ':' + who;
+  if (!estCache.has(k)) { estCache.clear(); estCache.set(k, Stats.estimateFrom(historyMatches(who), who)); }
+  return estCache.get(k);
 }
 
 // ================= RENDER =================
@@ -263,8 +258,8 @@ function renderSide() {
   bar.append(el('button', { class: 'side-btn' + (view === 'global' ? ' active' : ''), onclick: () => setView('global'), title: 'Estadísticas del equipo' },
     team, el('span', { class: 'nm' }, 'Equipo'), el('span', { class: 'cnt' }, `${matchChests(cm, 'global').length} cofres`)));
   room.profiles.forEach((p, i) => {
-    const av = el('div', { class: 'avatar', style: `background:radial-gradient(circle at 35% 30%, #fff8, ${COLORS[i]});--ring:${COLORS[i]}` },
-      (p.name.trim()[0] || '?').toUpperCase(), el('span', { class: 'dot' + (occupied[i] ? ' on' : '') }));
+    const av = avatarEl(i);
+    av.append(el('span', { class: 'dot' + (occupied[i] ? ' on' : '') }));
     if (i === 0) av.append(svgUse('i-star', 'star'));
     const live = occupied[i] ? el('span', { class: 'live-mini' }, 'EN DIRECTO') : el('span', { class: 'live-mini off' }, 'OFFLINE');
     bar.append(el('button', { class: 'side-btn' + (view === i ? ' active' : ''), onclick: () => setView(i), title: p.name },
@@ -275,6 +270,15 @@ function renderSide() {
   bar.append(el('button', { class: 'side-btn' + (view === 'history' ? ' active' : ''), onclick: () => setView('history') },
     hi, el('span', { class: 'nm' }, 'Historial'), el('span', { class: 'cnt' }, `${allSessions().reduce((a, s) => a + completed(s).length, 0)} partidas`)));
 }
+// avatar: foto si la hay, si no la inicial sobre el color del perfil
+function avatarEl(i, extraClass) {
+  const p = room.profiles[i];
+  const photo = room.photos && room.photos[i];
+  const av = el('div', { class: 'avatar' + (extraClass ? ' ' + extraClass : ''), style: `background:radial-gradient(circle at 35% 30%, #fff8, ${COLORS[i]});--ring:${COLORS[i]}` });
+  if (photo && Engine.validPhoto(photo)) av.append(el('img', { src: photo, alt: '' }));
+  else av.append((p.name.trim()[0] || '?').toUpperCase());
+  return av;
+}
 function setView(v) { view = v; resetCharts(); render(); }
 
 function tick() {
@@ -282,6 +286,8 @@ function tick() {
   const who = view;
   $('liveSub').textContent = 'sesión ' + fmt(sessionElapsed(room.current));
   $('viewTitle').textContent = who === 'global' ? 'Equipo' : `Perfil ${who + 1}: ${pname(who)}`;
+  $('playerDlBtn').classList.toggle('hidden', who === 'global');
+  if (who !== 'global') $('playerDlBtn').textContent = `⬇ Descargar datos de ${pname(who)}`;
   const cm = currentMatch();
   const n = matchChests(cm, who).length;
   const elapsed = cm ? matchElapsed(cm) : 0;
@@ -308,14 +314,26 @@ function tick() {
     $('kEta').textContent = '—';
     $('kEtaSub').textContent = `Recogiendo datos: ${e.n}/${MIN_MATCHES_FOR_ETA} partidas terminadas`;
   } else if (cm) {
-    const left = e.T - elapsed;
+    const rec = liveRec(cm);
+    let left = rec.T - elapsed;
+    if (rec.early && left < 15000) left = 0; // el ritmo ya no compensa: salir ahora
     $('kEta').textContent = left > 0 ? fmt(left) : '¡A OTRA!';
     box.classList.add(left > 0 ? 'go' : 'leave');
-    $('kEtaSub').textContent = `tiempo que os tendríais que quedar · salir al ${fmt(e.T)} · cada cola cuesta ≈${f1(e.lostInMM)} cofres${e.mmMeasured ? '' : ' (cola supuesta)'}`;
+    let why;
+    if (rec.early && left <= 0) why = `ritmo bajo: ${f1(rec.liveRate)}/min frente a ${f1(rec.histRate)}/min habitual. Una partida nueva rinde ${f1(rec.R)}/min`;
+    else if (rec.early) why = `salir al ${fmt(rec.T)} (adelantado por ritmo bajo: ${f1(rec.liveRate)}/min frente a ${f1(rec.histRate)}/min habitual)`;
+    else if (left <= 0) why = `desde el ${fmt(e.T)} la media ya no compensa frente a una partida nueva (${f1(rec.R)}/min)`;
+    else why = `salir al ${fmt(e.T)}${rec.liveRate != null ? ` · ritmo ${f1(rec.liveRate)}/min (habitual ${f1(rec.histRate)})` : ''} · cada cola cuesta ≈${f1(e.lostInMM)} cofres`;
+    $('kEtaSub').textContent = why + (e.mmMeasured ? '' : ' · cola supuesta');
   } else {
     $('kEta').textContent = fmt(e.T);
-    $('kEtaSub').textContent = `momento recomendado para salir de la próxima partida · ≈${f1(e.expected)} cofres`;
+    $('kEtaSub').textContent = `momento recomendado para salir de la próxima partida · ≈${f1(e.expected)} cofres · una partida rinde ${f1(e.longRate)}/min contando la cola`;
   }
+}
+// salida recomendada para la partida en curso (óptimo histórico, adelantado si el ritmo real es peor)
+function liveRec(cm) {
+  const times = cm.chests.map((c) => c[1]);
+  return Stats.live(estimate('global'), times, matchElapsed(cm));
 }
 setInterval(tick, 250);
 
@@ -365,10 +383,17 @@ function renderCurve() {
     { label: cm ? `Partida #${cm.n}${cm.end ? ' (terminada)' : ''}` : 'Sin partida', data: pts, stepped: true, borderColor: who === 'global' ? '#38c6f4' : COLORS[who], backgroundColor: '#38c6f41f', fill: true, pointRadius: 0, borderWidth: 2.5 },
     { label: `Media histórica (${e.n} partidas)`, data: [{ x: 0, y: 0 }, ...e.curve.map((p) => ({ x: p.t / 60000, y: +p.c.toFixed(2) }))], borderColor: '#f5c542', borderDash: [6, 4], pointRadius: 0, tension: .25 },
   ];
+  const refs = store.get('fc_refs', []);
+  refs.forEach((r, i) => ds.push({ label: `${r.name} (${r.n} partidas)`, data: [{ x: 0, y: 0 }, ...r.curve.map((p) => ({ x: p.t / 60000, y: +p.c.toFixed(2) }))],
+    borderColor: REF_COLORS[i % REF_COLORS.length], borderDash: [3, 3], borderWidth: 1.6, pointRadius: 0, tension: .25 }));
+  const top = Math.max(e.expected || 0, pts[pts.length - 1].y, ...refs.map((r) => r.expected || 0)) * 1.15 + 1;
+  const vline = (x, label, color, dash) => ds.push({ label, data: [{ x: x / 60000, y: 0 }, { x: x / 60000, y: top }], borderColor: color, borderWidth: 2, borderDash: dash, pointRadius: 0 });
   if (who === 'global' && e.ready) {
-    const top = Math.max(e.expected, pts[pts.length - 1].y) * 1.15 + 1;
-    ds.push({ label: `Salir recomendado (${fmt(e.T)})`, data: [{ x: e.T / 60000, y: 0 }, { x: e.T / 60000, y: top }], borderColor: '#ef4444', borderWidth: 2, pointRadius: 0 });
+    vline(e.T, `Salir recomendado (${fmt(e.T)})`, '#ef4444');
+    const cur = currentMatch();
+    if (cur) { const rec = liveRec(cur); if (rec.early) vline(rec.T, `Salir por ritmo bajo (${fmt(rec.T)})`, '#fb923c', [8, 4]); }
   }
+  refs.forEach((r, i) => { if (r.T) vline(r.T, `Salir · ${r.name} (${fmt(r.T)})`, REF_COLORS[i % REF_COLORS.length], [2, 4]); });
   const o = baseOpts('Minutos en partida', 'Cofres acumulados');
   o.scales.x.type = 'linear'; o.scales.x.min = 0;
   upsert('chCurve', { type: 'line', data: { datasets: ds }, options: o });
@@ -383,7 +408,7 @@ function renderHistory() {
   const ordered = sessions.slice().reverse();
   const stats = ordered.map((s) => sessionStats(s, 'global'));
   upsert('chSessions', { type: 'bar', data: {
-    labels: ordered.map((s) => new Date(s.startedAt).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }) + (isCur(s) ? ' (actual)' : '')),
+    labels: ordered.map((s) => (s.name ? s.name + ' · ' : '') + new Date(s.startedAt).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }) + (isCur(s) ? ' (actual)' : '')),
     datasets: [
       { label: 'Cofres/min', data: stats.map((x) => +x.cpm.toFixed(2)), backgroundColor: '#8b5cf6', yAxisID: 'y', borderRadius: 3 },
       { label: 'Cofres por partida', data: stats.map((x) => +x.avgPerMatch.toFixed(1)), backgroundColor: '#f5c542', yAxisID: 'y1', borderRadius: 3 },
@@ -392,13 +417,13 @@ function renderHistory() {
   const st = $('sessionTable'); st.textContent = '';
   st.append(el('table', {}, el('tr', {}, ['Sesión', 'Partidas', 'Cofres', 'Cofres/min', 'Cofres/partida', 'Duración media', 'Matchmaking medio', 'Tiempo total'].map((h) => el('th', {}, h))),
     sessions.map((s) => { const x = sessionStats(s, 'global'); return el('tr', {},
-      el('td', {}, new Date(s.startedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) + (isCur(s) ? ' · actual' : s.imported ? ' · cargada' : '')),
+      el('td', {}, (s.name ? s.name + ' · ' : '') + new Date(s.startedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) + (isCur(s) ? ' · actual' : s.imported ? ' · cargada' : '')),
       el('td', {}, x.matches), el('td', {}, x.chests), el('td', {}, f1(x.cpm)), el('td', {}, f1(x.avgPerMatch)),
       el('td', {}, x.avgDur ? fmt(x.avgDur) : '—'), el('td', {}, x.avgMM != null ? fmt(x.avgMM) : '—'), el('td', {}, fmt(sessionElapsed(s)))); })));
 
   const list = $('historyList'); list.textContent = '';
   for (const s of sessions) {
-    const head = el('div', { class: 'sess-head' }, el('h3', {}, `Sesión del ${new Date(s.startedAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}${isCur(s) ? ' (actual)' : ''}`), el('span', { class: 'grow' }));
+    const head = el('div', { class: 'sess-head' }, el('h3', {}, `${s.name ? `«${s.name}» · ` : ''}Sesión del ${new Date(s.startedAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}${isCur(s) ? ' (actual)' : ''}`), el('span', { class: 'grow' }));
     if (isHost && !isCur(s)) head.append(el('button', { class: 'btn danger small', onclick: () => { if (confirm('¿Borrar esta sesión del historial? No se puede deshacer.')) act({ t: 'deleteSession', sessionId: s.id }); } }, 'Borrar sesión'));
     const rows = s.matches.slice().reverse().map((m) => {
       const n = m.chests.length, d = matchElapsed(m);
@@ -494,6 +519,7 @@ $('settingsBtn').onclick = () => {
   } catch (e) { $('qrBox').textContent = 'QR no disponible'; }
   $('helperDl').href = helperDownloadUrl();
   $('helperToggle').checked = !!store.get('fc_helper');
+  openPhotoDraft();
   $('settingsModal').classList.remove('hidden');
 };
 $('bindChest').onclick = (e) => { e.stopPropagation(); binding = 'chest'; renderBindButtons(); };
@@ -503,6 +529,7 @@ $('settingsSave').onclick = () => {
   const name = $('nameInput').value.trim();
   if (name && name !== room.profiles[me.slot].name) act({ t: 'rename', name });
   act({ t: 'binds', binds: draftBinds });
+  commitPhotoDraft();
   $('settingsModal').classList.add('hidden');
 };
 $('copyCtl').onclick = () => navigator.clipboard.writeText($('ctlLink').value).then(() => toast('Enlace del mando copiado'));
@@ -539,34 +566,63 @@ function pushHelperBinds() {
 }
 
 // ================= GUARDAR / CARGAR (.fnct) =================
-// Formato: "FNCT" | versión (1 byte) | compresión (1 byte: 1 = gzip) | JSON
-const MAGIC = [0x46, 0x4e, 0x43, 0x54];
-async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+// Pide un texto con un diálogo propio (devuelve null si se cancela)
+function askText(title, def, help) {
+  return new Promise((resolve) => {
+    $('askTitle').textContent = title; $('askHelp').textContent = help || ''; $('askInput').value = def || '';
+    $('askModal').classList.remove('hidden'); setTimeout(() => $('askInput').select(), 30);
+    const done = (v) => { $('askModal').classList.add('hidden'); $('askForm').onsubmit = null; $('askCancel').onclick = null; resolve(v); };
+    $('askForm').onsubmit = (e) => { e.preventDefault(); done($('askInput').value.trim() || null); };
+    $('askCancel').onclick = () => done(null);
+  });
+}
+const today = () => new Date().toISOString().slice(0, 10);
 $('saveBtn').onclick = async () => {
+  const name = await askText('Nombre de la sesión', `sesion-${today()}`, 'Será el nombre del archivo y el que aparezca al comparar. Ejemplo: tactica-norte');
+  if (!name) return;
   const cur = { ...room.current, matches: room.current.matches.filter((m) => m.end) };
-  const sessions = [...room.sessions, cur].filter((s) => s.matches.length);
-  const payload = { app: 'fortnite-chest-tracker', v: 1, savedAt: Date.now(), room: ROOM_ID,
+  if (!cur.endedAt) cur.endedAt = serverNow();
+  const sessions = [...room.sessions, cur].filter((s) => s.matches.length).map((s) => ({ ...s, name: s.name || name }));
+  const payload = { app: 'fortnite-chest-tracker', v: 2, kind: 'room', name, savedAt: Date.now(), room: ROOM_ID,
     profiles: room.profiles.map((p) => ({ name: p.name })),
-    totalTimeMs: sessions.reduce((a, s) => a + sessionElapsed(s.id === room.current.id ? room.current : s), 0), sessions };
-  let body = new TextEncoder().encode(JSON.stringify(payload)), gz = 0;
-  if ('CompressionStream' in window) { body = await pipe(body, new CompressionStream('gzip')); gz = 1; }
-  const out = new Uint8Array(6 + body.length); out.set(MAGIC); out[4] = 1; out[5] = gz; out.set(body, 6);
-  const a = el('a', { href: URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' })), download: `cofres_${ROOM_ID}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.fnct` });
-  document.body.append(a); a.click(); a.remove();
-  toast(`Guardadas ${sessions.length} sesiones`);
+    totalTimeMs: sessions.reduce((t, x) => t + sessionElapsed(x.id === room.current.id ? room.current : x), 0), sessions };
+  Stats.download(await Stats.encode(payload), name);
+  toast(`Guardado «${name}» (${sessions.length} sesiones)`);
 };
 $('loadBtn').onclick = () => $('loadInput').click();
 $('loadInput').onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
   try {
-    const buf = new Uint8Array(await file.arrayBuffer());
-    if (!MAGIC.every((b, i) => buf[i] === b) || buf[4] !== 1) throw new Error('No es un archivo .fnct válido');
-    let body = buf.slice(6);
-    if (buf[5] === 1) body = await pipe(body, new DecompressionStream('gzip'));
-    const data = JSON.parse(new TextDecoder().decode(body));
-    act({ t: 'import', sessions: data.sessions, profiles: data.profiles });
+    const data = await Stats.readFile(file);
+    if (data.kind === 'profile') throw new Error('Es un archivo de perfil: cárgalo desde Ajustes y teclas → Cargar perfil');
+    const label = data.name || data.fileName;
+    act({ t: 'import', sessions: data.dataset.map((x) => ({ ...x, name: x.name || label })), profiles: data.profiles });
   } catch (err) { toast(err.message || 'No se pudo leer el archivo', true); }
+};
+
+// ================= MEDIAS DE REFERENCIA (otras sesiones en la gráfica) =================
+// Se guarda solo la curva resumida en este navegador; no se envía a los demás.
+function renderRefChips() {
+  const box = $('refChips'); box.textContent = '';
+  store.get('fc_refs', []).forEach((r, i) => box.append(el('span', { class: 'chip', style: `--c:${REF_COLORS[i % REF_COLORS.length]}` },
+    r.name, el('button', { title: 'Quitar', onclick: () => { const l = store.get('fc_refs', []); l.splice(i, 1); store.set('fc_refs', l); renderRefChips(); renderCurve(); } }, '✕'))));
+}
+$('refAdd').onclick = () => $('refInput').click();
+$('refInput').onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  const list = store.get('fc_refs', []);
+  for (const f of files) {
+    try {
+      const data = await Stats.readFile(f);
+      const sum = Stats.summarize(data.dataset);
+      if (!sum.matches) { toast(`«${data.fileName}» no tiene partidas terminadas`, true); continue; }
+      const curve = sum.est.curve.map((p) => ({ t: p.t, c: +p.c.toFixed(3) }));
+      list.push({ name: data.fileName, n: sum.matches, curve, T: sum.est.T || null, expected: sum.est.expected || 0 });
+    } catch (err) { toast(`${f.name}: ${err.message}`, true); }
+  }
+  store.set('fc_refs', list.slice(-8));
+  renderRefChips(); renderCurve();
 };
 
 // ================= RESUMEN ANIMADO =================
@@ -671,4 +727,4 @@ function startController() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wakeLock = null; });
 }
 
-boot();
+
