@@ -3,7 +3,8 @@
 'use strict';
 
 // ---------- construir el archivo de perfil de un jugador ----------
-function profilePayload(slot) {
+// draft: valores que se ven en Ajustes aunque aún no se hayan pulsado «Guardar» (nombre, foto, teclas)
+function profilePayload(slot, draft) {
   const p = room.profiles[slot];
   const fromRoom = allSessions().map((s) => ({
     id: s.id, name: s.name, startedAt: s.startedAt, endedAt: s.endedAt || serverNow(), pausedMs: s.pausedMs || 0,
@@ -13,22 +14,26 @@ function profilePayload(slot) {
   const previous = ((room.playerHistory && room.playerHistory[slot]) || []).filter((s) => !ids.has(s.id));
   return {
     app: 'fortnite-chest-tracker', v: 2, kind: 'profile', savedAt: Date.now(),
-    name: p.name, binds: p.binds, photo: (room.photos && room.photos[slot]) || null,
+    name: (draft && draft.name) || p.name,
+    binds: (draft && draft.binds) || p.binds,
+    photo: draft && draft.photo !== undefined ? draft.photo : (room.photos && room.photos[slot]) || null,
     history: [...previous, ...fromRoom].sort((a, b) => a.startedAt - b.startedAt),
   };
 }
-async function downloadProfile(slot, askName) {
-  let fileName = room.profiles[slot].name;
+async function downloadProfile(slot, askName, draft) {
+  let fileName = (draft && draft.name) || room.profiles[slot].name;
   if (askName) {
     fileName = await askText('Nombre del archivo de perfil', fileName, 'Incluye nombre, foto, teclas y todo tu historial de cofres.');
     if (!fileName) return;
   }
-  const payload = profilePayload(slot);
+  const payload = profilePayload(slot, draft);
   Stats.download(await Stats.encode(payload), fileName);
   toast(`Descargado «${fileName}» (${payload.history.reduce((a, s) => a + s.matches.length, 0)} partidas)`);
 }
 $('playerDlBtn').onclick = () => { if (typeof view === 'number') downloadProfile(view, false); };
-$('profileSave').onclick = () => downloadProfile(me.slot, true);
+$('profileSave').onclick = () => downloadProfile(me.slot, true, {
+  name: $('nameInput').value.trim().slice(0, 20), binds: { ...draftBinds }, photo: draftPhoto,
+});
 
 // ---------- cargar un perfil ----------
 let pendingProfile = null;
