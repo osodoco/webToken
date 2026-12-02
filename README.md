@@ -44,10 +44,20 @@ El programa solo acepta conexiones desde tu propio PC y desde webs alojadas en `
 - **Perfil de jugador** (en *Ajustes y teclas*): foto, nombre, teclas y todo tu historial de cofres. **Guardar mi perfil** lo descarga y **Cargar perfil** (o *Cargar mi perfil guardado* al elegir hueco) lo aplica en cualquier sala. Tu historial personal se suma a tu curva media en tu vista de perfil, pero no a la del equipo.
 - **Descargar datos del jugador**: en la vista de cualquier perfil hay un botón para bajar sus datos (el mismo formato que un perfil).
 
+## Sesiones y tácticas
+- **La sesión empieza con la primera partida**, no al crear la sala. El tiempo de invitar a los amigos, esperar o hacer una pausa antes de empezar no cuenta. Hasta entonces pone «sesión sin empezar».
+- **Cerrar sesión y empezar otra** (host): pide un nombre, **descarga un archivo `.fnct`** con los datos de esa táctica y abre una sesión nueva. Si hay una partida en curso, la termina.
+  - Por defecto la sesión nueva empieza con el **histórico en blanco**: la media y el tiempo estimado se calculan solo con las partidas nuevas, como para probar una táctica distinta.
+  - Si marcas **«Es la misma táctica»**, las sesiones cerradas siguen sumando al histórico.
+  - **No se borra nada.** Las sesiones cerradas quedan en *Historial* (marcadas «fuera del histórico»), y los datos de cada jugador se conservan: al descargar el perfil de un jugador salen todas las sesiones de la sala. Solo el host puede borrar una sesión, con «Borrar sesión».
+  - En *Historial*, el host puede **«Volver a contar en el histórico»** una sesión antigua (o dejar de contarla) cuando quiera.
+- **Cargar datos** (host) siempre añade las sesiones al histórico.
+
 ## Comparar sesiones
 - Desde el inicio, **Comparar sesiones**, o desde *Historial* → *Comparar sesiones guardadas*. No hace falta sala ni conexión.
 - Carga varios `.fnct`, de sala o de jugador. Cada archivo es una columna y se llama como el archivo. Verás una tabla resumen (★ = mejor valor), barras de cofres totales, cofres/min, partidas y horas de sesión, y las **medias históricas superpuestas con la salida recomendada de cada una**.
-- Dentro de la sala, bajo la gráfica de la partida actual, **＋ Comparar con otra sesión** añade la media de otro archivo como línea de referencia (solo en tu navegador). Así puedes tener una sesión «congelada» de base y probar una táctica nueva contra ella.
+- Dentro de la sala, bajo la gráfica de la partida actual, **＋ Cargar sesiones para comparar medias** deja elegir uno o varios `.fnct` (hasta 8) y dibuja la media histórica y la salida recomendada de cada uno, con su nombre. Es solo para ti: no cambia los datos de la sala ni el tiempo estimado. En la vista de un jugador usa la curva de ese jugador. Con ✕ se quita una referencia. Así puedes tener una sesión «congelada» de base y probar una táctica nueva contra ella.
+- No confundir con **Cargar datos** (solo host): ese sí añade las sesiones al historial de la sala y cuenta para el tiempo estimado.
 
 ## Tiempo estimado en partida
 Combina dos cosas:

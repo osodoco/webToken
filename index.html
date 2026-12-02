@@ -200,7 +200,7 @@
     </section>
 
     <section id="historyView" class="hidden">
-      <div class="view-title"><h2>Historial</h2><span class="muted">Las partidas descartadas no cuentan para ninguna estadística ni para el tiempo estimado.</span>
+      <div class="view-title"><h2>Historial</h2><span class="muted">Las partidas descartadas no cuentan para ninguna estadística ni para el tiempo estimado. Las sesiones «fuera del histórico» tampoco cuentan para el tiempo estimado.</span>
         <a class="btn ghost small" id="histCompare" target="_blank" rel="noopener">📊 Comparar sesiones guardadas</a></div>
       <div class="panel"><h3>Comparativa de sesiones</h3><div class="cwrap"><canvas id="chSessions"></canvas></div><div id="sessionTable" class="table-wrap"></div></div>
       <div id="historyList"></div>
@@ -258,6 +258,19 @@
 
     <div class="row"><span class="grow"></span><button id="settingsCancel" class="btn ghost">Cancelar</button><button id="settingsSave" class="btn purple">Guardar</button></div>
   </div>
+</div>
+
+<!-- Cerrar sesión -->
+<div class="modal hidden" id="closeModal">
+  <form class="dialog" id="closeForm">
+    <h2>Cerrar sesión y empezar otra</h2>
+    <p class="muted small">Se descargará un archivo con los datos de esta táctica y después empezará una sesión nueva. Si hay una partida en curso, se termina.</p>
+    <label class="field">Nombre del archivo<input id="closeName" maxlength="60" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="closeKeep"><span><b>Es la misma táctica</b>: seguir sumando al histórico<br>
+      <small>Sin marcar (recomendado para una táctica nueva), la sesión nueva empieza con la media y el tiempo estimado en blanco.</small></span></label>
+    <p class="muted small">No se borra nada. Las sesiones cerradas siguen en el <b>Historial</b> y en los datos de cada jugador (puedes volver a contarlas en el histórico cuando quieras). Solo dejan de influir en el tiempo estimado.</p>
+    <div class="row"><span class="grow"></span><button type="button" id="closeCancel" class="btn ghost">Cancelar</button><button class="btn purple">Guardar y empezar otra</button></div>
+  </form>
 </div>
 
 <!-- Pedir un nombre -->

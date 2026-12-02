@@ -68,6 +68,8 @@
         m.end = now; m.dur = activeElapsed(room, m, now);
         s.phase = 'lobby'; s.lobbySince = now; s.lobbyPausedMs = 0;
       } else {
+        // la sesión empieza a contar con su primera partida: la preparación (invitar, esperar) no cuenta
+        if (!s.matches.length) { s.startedAt = now; s.pausedMs = 0; }
         const prev = s.matches[s.matches.length - 1];
         const mm = prev ? Math.max(0, now - s.lobbySince - s.lobbyPausedMs) : null;
         s.matches.push({ id: uid(), n: s.matches.length + 1, start: now, end: null, dur: null, pausedMs: 0, mm, chests: [], excluded: false });
@@ -87,8 +89,15 @@
       if (slot !== HOST) return 'Solo el host puede cerrar la sesión';
       if (room.paused) actions.togglePause(room, slot, msg, now);
       if (room.current.phase === 'match') actions.toggleMatch(room, slot, msg, now);
+      // keepHistory = misma táctica: las sesiones cerradas siguen contando en el histórico (media y tiempo estimado).
+      // Si no, empieza un histórico en blanco; nada se borra: las sesiones cerradas quedan en el Historial y en los perfiles.
+      const keep = !!msg.keepHistory;
+      if (!keep) room.sessions.forEach((x) => { x.hist = false; });
       room.current.endedAt = now;
-      if (room.current.matches.length) { room.sessions.push(room.current); room.sessionsRev++; }
+      room.current.hist = keep;
+      if (msg.name) room.current.name = clampStr(msg.name, 60);
+      if (room.current.matches.length) room.sessions.push(room.current);
+      room.sessionsRev++;
       room.current = newSession(now);
     },
     exclude(room, slot, msg) {
@@ -98,6 +107,13 @@
       if (!m) return 'Partida no encontrada';
       m.excluded = !m.excluded;
       if (s !== room.current) room.sessionsRev++;
+    },
+    toggleHist(room, slot, msg) {
+      if (slot !== HOST) return 'Solo el host puede cambiar esto';
+      const s = room.sessions.find((x) => x.id === msg.sessionId);
+      if (!s) return 'Sesión no encontrada';
+      s.hist = s.hist === false;
+      room.sessionsRev++;
     },
     deleteSession(room, slot, msg) {
       if (slot !== HOST) return 'Solo el host puede borrar sesiones';
@@ -146,6 +162,7 @@
       for (const raw of incoming) {
         const s = sanitizeSession(raw);
         if (!s || known.has(s.id) || !s.matches.length) continue;
+        s.hist = true; // cargar datos = añadirlos al histórico
         room.sessions.push(s); known.add(s.id); added++;
       }
       room.sessions.sort((a, b) => a.startedAt - b.startedAt);

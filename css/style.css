@@ -250,3 +250,6 @@ td.best { color: var(--gold); font-weight: 600; }
 .profile-io { margin: 6px 0 4px; padding: 10px; background: #0d1830; border: 1px solid var(--line); border-radius: 12px; }
 @media (max-width: 1000px) { .cmp-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .cmp-bars { grid-template-columns: minmax(0, 1fr); } .compare { padding: 12px; } .cmp-head { grid-template-columns: 1fr; gap: 10px; } }
+.check { display: flex; gap: 10px; align-items: flex-start; background: #0d1830; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; cursor: pointer; }
+.check input { margin-top: 3px; width: 18px; height: 18px; }
+.check small { margin-top: 2px; }

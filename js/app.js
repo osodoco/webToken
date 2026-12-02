@@ -182,6 +182,7 @@ function matchElapsed(m) {
   return Math.max(0, serverNow() - m.start - paused);
 }
 function sessionElapsed(s) {
+  if (!s.matches.length) return 0; // la sesión empieza con la primera partida
   let paused = s.pausedMs;
   const isCur = s.id === room.current.id;
   if (isCur && room.paused && room.pauseStartedAt) paused += serverNow() - room.pauseStartedAt;
@@ -209,8 +210,9 @@ function sessionStats(s, who) {
 // Historial que alimenta la curva media: partidas de la sala + (en un perfil) su historial personal cargado.
 let stateVersion = 0;
 const estCache = new Map();
+const countsInHistory = (s) => s.hist !== false; // las sesiones de una táctica anterior no cuentan
 function historyMatches(who) {
-  const ms = allSessions().flatMap((s) => s.matches);
+  const ms = allSessions().filter(countsInHistory).flatMap((s) => s.matches);
   if (who === 'global' || !room.playerHistory) return ms;
   const own = new Set(allSessions().map((s) => s.id));
   const extra = (room.playerHistory[who] || []).filter((s) => !own.has(s.id))
@@ -284,7 +286,7 @@ function setView(v) { view = v; resetCharts(); render(); }
 function tick() {
   if (!room || view === 'history') return;
   const who = view;
-  $('liveSub').textContent = 'sesión ' + fmt(sessionElapsed(room.current));
+  $('liveSub').textContent = room.current.matches.length ? 'sesión ' + fmt(sessionElapsed(room.current)) : 'sesión sin empezar';
   $('viewTitle').textContent = who === 'global' ? 'Equipo' : `Perfil ${who + 1}: ${pname(who)}`;
   $('playerDlBtn').classList.toggle('hidden', who === 'global');
   if (who !== 'global') $('playerDlBtn').textContent = `⬇ Descargar datos de ${pname(who)}`;
@@ -421,13 +423,14 @@ function renderHistory() {
   const st = $('sessionTable'); st.textContent = '';
   st.append(el('table', {}, el('tr', {}, ['Sesión', 'Partidas', 'Cofres', 'Cofres/min', 'Cofres/partida', 'Duración media', 'Matchmaking medio', 'Tiempo total'].map((h) => el('th', {}, h))),
     sessions.map((s) => { const x = sessionStats(s, 'global'); return el('tr', {},
-      el('td', {}, (s.name ? s.name + ' · ' : '') + new Date(s.startedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) + (isCur(s) ? ' · actual' : s.imported ? ' · cargada' : '')),
+      el('td', {}, (s.name ? s.name + ' · ' : '') + new Date(s.startedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) + (isCur(s) ? ' · actual' : s.imported ? ' · cargada' : '') + (!isCur(s) && !countsInHistory(s) ? ' · fuera del histórico' : '')),
       el('td', {}, x.matches), el('td', {}, x.chests), el('td', {}, f1(x.cpm)), el('td', {}, f1(x.avgPerMatch)),
       el('td', {}, x.avgDur ? fmt(x.avgDur) : '—'), el('td', {}, x.avgMM != null ? fmt(x.avgMM) : '—'), el('td', {}, fmt(sessionElapsed(s)))); })));
 
   const list = $('historyList'); list.textContent = '';
   for (const s of sessions) {
     const head = el('div', { class: 'sess-head' }, el('h3', {}, `${s.name ? `«${s.name}» · ` : ''}Sesión del ${new Date(s.startedAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}${isCur(s) ? ' (actual)' : ''}`), el('span', { class: 'grow' }));
+    if (isHost && !isCur(s)) head.append(el('button', { class: 'btn ghost small', title: 'Si cuenta, esta sesión entra en la media histórica y en el tiempo estimado', onclick: () => act({ t: 'toggleHist', sessionId: s.id }) }, countsInHistory(s) ? 'Dejar de contar en el histórico' : 'Volver a contar en el histórico'));
     if (isHost && !isCur(s)) head.append(el('button', { class: 'btn danger small', onclick: () => { if (confirm('¿Borrar esta sesión del historial? No se puede deshacer.')) act({ t: 'deleteSession', sessionId: s.id }); } }, 'Borrar sesión'));
     const rows = s.matches.slice().reverse().map((m) => {
       const n = m.chests.length, d = matchElapsed(m);
@@ -463,7 +466,33 @@ $('chestBtn').onclick = () => act({ t: 'chest' });
 $('undoBtn').onclick = () => act({ t: 'undo' });
 $('matchBtn').onclick = () => act({ t: 'toggleMatch' });
 $('pauseBtn').onclick = () => act({ t: 'togglePause' });
-$('newSessionBtn').onclick = () => { if (confirm('Se cerrará la sesión actual (queda en el historial) y empezará una nueva. ¿Seguir?')) act({ t: 'newSession' }); };
+// Cerrar sesión: descarga los datos de la táctica con un nombre y empieza una sesión nueva
+$('newSessionBtn').onclick = () => {
+  const included = allSessions().filter((s) => s.id === room.current.id || countsInHistory(s));
+  if (!included.some((s) => s.matches.length)) return toast('Todavía no hay partidas que guardar', true);
+  $('closeName').value = `tactica-${today()}`;
+  $('closeKeep').checked = false;
+  $('closeModal').classList.remove('hidden'); setTimeout(() => $('closeName').select(), 30);
+};
+$('closeCancel').onclick = () => $('closeModal').classList.add('hidden');
+$('closeForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $('closeName').value.trim();
+  if (!name) return;
+  const keep = $('closeKeep').checked;
+  // qué sesiones forman los datos de esta táctica (las que cuentan en el histórico + la actual)
+  const ids = new Set(allSessions().filter((s) => s.id === room.current.id || countsInHistory(s)).map((s) => s.id));
+  $('closeModal').classList.add('hidden');
+  act({ t: 'newSession', keepHistory: keep, name });          // cierra la partida en curso si la hay y archiva la sesión
+  const sessions = room.sessions.filter((s) => ids.has(s.id)).map((s) => ({ ...s, name: s.name || name, hist: true }));
+  if (sessions.length) {
+    const payload = { app: 'fortnite-chest-tracker', v: 2, kind: 'room', name, savedAt: Date.now(), room: ROOM_ID,
+      profiles: room.profiles.map((p) => ({ name: p.name })), sessions };
+    Stats.download(await Stats.encode(payload), name);
+  }
+  view = 'global'; resetCharts(); render();
+  toast(keep ? `Sesión guardada como «${name}»; sigue contando en el histórico` : `Sesión guardada como «${name}». Empieza una nueva con el histórico en blanco`);
+};
 $('copyLink').onclick = async () => {
   const link = inviteLink(ROOM_ID);
   try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { prompt('Copia el enlace:', link); }
