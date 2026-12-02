@@ -383,9 +383,13 @@ function renderCurve() {
     { label: cm ? `Partida #${cm.n}${cm.end ? ' (terminada)' : ''}` : 'Sin partida', data: pts, stepped: true, borderColor: who === 'global' ? '#38c6f4' : COLORS[who], backgroundColor: '#38c6f41f', fill: true, pointRadius: 0, borderWidth: 2.5 },
     { label: `Media histórica (${e.n} partidas)`, data: [{ x: 0, y: 0 }, ...e.curve.map((p) => ({ x: p.t / 60000, y: +p.c.toFixed(2) }))], borderColor: '#f5c542', borderDash: [6, 4], pointRadius: 0, tension: .25 },
   ];
-  const refs = store.get('fc_refs', []);
-  refs.forEach((r, i) => ds.push({ label: `${r.name} (${r.n} partidas)`, data: [{ x: 0, y: 0 }, ...r.curve.map((p) => ({ x: p.t / 60000, y: +p.c.toFixed(2) }))],
-    borderColor: REF_COLORS[i % REF_COLORS.length], borderDash: [3, 3], borderWidth: 1.6, pointRadius: 0, tension: .25 }));
+  const refs = store.get('fc_refs', []).map((r) => {
+    const v = r.views ? (r.views.all || r.views[who]) : { curve: r.curve, T: r.T, expected: r.expected }; // formato antiguo: una sola curva
+    return v && v.curve && v.curve.length ? { ...r, ...v } : null;
+  }).filter(Boolean);
+  const colorOf = (r) => REF_COLORS[store.get('fc_refs', []).findIndex((x) => x.name === r.name) % REF_COLORS.length];
+  refs.forEach((r) => ds.push({ label: `${r.name} (${r.n} partidas)`, data: [{ x: 0, y: 0 }, ...r.curve.map((p) => ({ x: p.t / 60000, y: +p.c.toFixed(2) }))],
+    borderColor: colorOf(r), borderDash: [3, 3], borderWidth: 1.8, pointRadius: 0, tension: .25 }));
   const top = Math.max(e.expected || 0, pts[pts.length - 1].y, ...refs.map((r) => r.expected || 0)) * 1.15 + 1;
   const vline = (x, label, color, dash) => ds.push({ label, data: [{ x: x / 60000, y: 0 }, { x: x / 60000, y: top }], borderColor: color, borderWidth: 2, borderDash: dash, pointRadius: 0 });
   if (who === 'global' && e.ready) {
@@ -393,7 +397,7 @@ function renderCurve() {
     const cur = currentMatch();
     if (cur) { const rec = liveRec(cur); if (rec.early) vline(rec.T, `Salir por ritmo bajo (${fmt(rec.T)})`, '#fb923c', [8, 4]); }
   }
-  refs.forEach((r, i) => { if (r.T) vline(r.T, `Salir · ${r.name} (${fmt(r.T)})`, REF_COLORS[i % REF_COLORS.length], [2, 4]); });
+  refs.forEach((r) => { if (r.T) vline(r.T, `Salir · ${r.name} (${fmt(r.T)})`, colorOf(r), [2, 4]); });
   const o = baseOpts('Minutos en partida', 'Cofres acumulados');
   o.scales.x.type = 'linear'; o.scales.x.min = 0;
   upsert('chCurve', { type: 'line', data: { datasets: ds }, options: o });
@@ -617,11 +621,15 @@ $('refInput').onchange = async (e) => {
       const data = await Stats.readFile(f);
       const sum = Stats.summarize(data.dataset);
       if (!sum.matches) { toast(`«${data.fileName}» no tiene partidas terminadas`, true); continue; }
-      const curve = sum.est.curve.map((p) => ({ t: p.t, c: +p.c.toFixed(3) }));
-      list.push({ name: data.fileName, n: sum.matches, curve, T: sum.est.T || null, expected: sum.est.expected || 0 });
+      const pack = (who) => { const e = Stats.estimateFrom(data.dataset.flatMap((x) => x.matches), who);
+        return { curve: e.curve.map((p) => ({ t: p.t, c: +p.c.toFixed(3) })), T: e.ready ? e.T : null, expected: e.expected || (e.curve.length ? e.curve[e.curve.length - 1].c : 0) }; };
+      // archivo de sala: una curva por vista (equipo y cada jugador). Archivo de jugador: una sola (sus cofres)
+      const views = data.kind === 'profile' ? { all: pack('global') } : { global: pack('global'), 0: pack(0), 1: pack(1), 2: pack(2), 3: pack(3) };
+      list.push({ name: data.fileName, n: sum.matches, kind: data.kind, views });
     } catch (err) { toast(`${f.name}: ${err.message}`, true); }
   }
   store.set('fc_refs', list.slice(-8));
+  if (files.length) toast(`${files.length > 1 ? 'Sesiones añadidas' : 'Sesión añadida'} a la gráfica`);
   renderRefChips(); renderCurve();
 };
 

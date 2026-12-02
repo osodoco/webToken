@@ -191,8 +191,9 @@
 
       <div class="charts">
         <div class="panel wide"><h3>Partida actual: cofres acumulados <span class="muted">vs. media histórica</span></h3><div class="cwrap"><canvas id="chCurve"></canvas></div>
-          <div class="row wrap refs"><button id="refAdd" class="btn ghost small">＋ Comparar con otra sesión</button><input type="file" id="refInput" accept=".fnct,application/octet-stream" multiple hidden>
-            <span id="refChips" class="chips"></span></div></div>
+          <div class="row wrap refs"><button id="refAdd" class="btn gold small" title="Carga uno o varios .fnct para ver sus medias históricas en esta gráfica">＋ Cargar sesiones para comparar medias</button><input type="file" id="refInput" accept=".fnct,application/octet-stream" multiple hidden>
+            <span id="refChips" class="chips"></span>
+            <span id="refHelp" class="muted small">Carga uno o varios archivos .fnct (sala o jugador). Se dibuja la media y la salida recomendada de cada uno, solo en tu pantalla.</span></div></div>
         <div class="panel"><svg class="p-icon"><use href="#i-chest"/></svg><h3>Cofres totales por partida</h3><div class="cwrap"><canvas id="chPerMatch"></canvas></div></div>
         <div class="panel"><svg class="p-icon coin"><use href="#i-coin"/></svg><h3>Cofres por minuto por partida</h3><div class="cwrap"><canvas id="chCpm"></canvas></div></div>
       </div>
