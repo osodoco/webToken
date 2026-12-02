@@ -1,0 +1,62 @@
+# Fortnite Chest Tracker · Optimizador de token pirata
+
+Web para contar en tiempo real los cofres que abre el squad. Es una página estática alojada en **GitHub Pages**: no tiene servidor propio, no hay que arrancar nada y no hace falta un PC encendido aparte del que usáis para jugar.
+
+## Cómo funciona
+- **Crear sala**: quien la crea es el **host** (perfil 1). La sala se guarda en su navegador.
+- **Unirse**: escribe el código de 6 caracteres o abre el enlace de invitación (también puedes pegar el enlace entero en la casilla del código).
+- Los navegadores se conectan **directamente entre ellos** (WebRTC). El servicio público gratuito de PeerJS solo se usa para que se encuentren al principio; los datos de la partida no pasan por ahí.
+- **El host tiene que tener la web abierta mientras jugáis**. Puede estar en segundo plano o minimizada. Si la cierra, los demás ven «El host se ha desconectado» y se reconectan solos cuando la vuelve a abrir, sin perder datos.
+
+## Publicarla en GitHub Pages (una sola vez, unos 5 minutos)
+1. Entra en github.com → **New repository** → ponle un nombre (por ejemplo `cofres`) → **Public** → **Create repository**.
+2. En el repositorio vacío pulsa **uploading an existing file** y arrastra **todo el contenido** de esta carpeta (`index.html`, `css/`, `js/`, `vendor/`, `fonts/`, `helper/`, `.github/`, `README.md`). La carpeta `.github` está oculta en Windows: actívalo en el Explorador con *Vista → Mostrar → Elementos ocultos*. Pulsa **Commit changes**.
+3. Ve a **Settings → Pages** → en *Build and deployment* elige **Deploy from a branch** → rama **main** y carpeta **/ (root)** → **Save**.
+4. Espera 1 o 2 minutos. La web quedará en `https://TU-USUARIO.github.io/cofres/`.
+
+Para actualizarla, sube los archivos nuevos de la misma forma: GitHub Pages se actualiza solo.
+
+## Contar cofres mientras juegas
+Con el juego en primer plano el navegador no puede leer el teclado. Esto no se puede saltar desde una web: es una protección de los navegadores para que ninguna página pueda registrar lo que escribes en otras aplicaciones. Hay dos opciones:
+
+### 1. El móvil como mando (sin instalar nada)
+En **Ajustes y teclas** aparece un QR. Al escanearlo con el móvil se abre un botón gigante que suma cofres a tu perfil. El móvil vibra al pulsar y la pantalla no se apaga mientras lo usas. Cada perfil tiene su propio QR con una clave secreta, así que nadie puede sumar en el perfil de otro.
+
+### 2. Atajos de teclado en el PC (programa opcional, Windows)
+`atajos-cofres.exe` lee **solo las dos teclas que elijas en la web**, aunque estés dentro del juego, y se lo dice a la web abierta en ese mismo PC.
+
+**Generar el .exe** (una vez; lo compila GitHub, no necesitas Python):
+- En el repositorio: **Actions** → *Compilar atajos-cofres.exe* → **Run workflow**. Si te pide activar Actions, acéptalo.
+- A los 2 o 3 minutos estará en **Releases** (columna derecha del repositorio). El botón «Descargar atajos-cofres.exe» de la web lleva directamente ahí.
+
+**Usarlo**: abre el .exe, déjalo abierto, y en la web ve a **Ajustes y teclas** → marca **Usar el programa de atajos**. Arriba aparecerá «Atajos globales activos».
+
+Es normal que salgan estos avisos:
+- Windows SmartScreen («Windows protegió tu PC») porque el .exe no está firmado: *Más información → Ejecutar de todas formas*.
+- Algunos antivirus desconfían de cualquier programa que lea teclas. El código fuente está en `helper/atajos.py` por si quieres revisarlo.
+- Chrome o Edge pueden preguntar si la web puede «acceder a dispositivos de tu red local»: hay que permitirlo, porque es como habla con el programa (solo en `127.0.0.1`, tu propio PC).
+
+El programa solo acepta conexiones desde tu propio PC y desde webs alojadas en `*.github.io` o `localhost`. No envía nada a internet.
+
+## Datos
+- Se guardan en el navegador del host. Si borra los datos del navegador, se pierden: usad **Guardar datos** (archivo `.fnct`) de vez en cuando.
+- **Cargar datos** añade al histórico global las sesiones de un `.fnct` (también sirve para pasar la sala a otro PC: crea una sala nueva y carga el archivo).
+- Formato `.fnct`: `"FNCT"` + versión (1 byte) + compresión (1 byte, 1 = gzip) + JSON.
+
+## Tiempo estimado en partida
+Se calcula con la curva media de cofres acumulados de todas las partidas no descartadas, en tramos de 30 s y contando solo las partidas que seguían vivas en cada tramo, y con el matchmaking medio M. El momento recomendado para salir es el T que maximiza `cofres(T) / (T + M)`, es decir, los cofres por minuto a largo plazo contando las colas (el *teorema del valor marginal*). Aparece a partir de 3 partidas terminadas.
+
+## Si alguien no consigue conectarse
+- Comprobad que el host tiene la web abierta y que el código es correcto.
+- Algunas redes muy restrictivas (wifi de universidad o empresa, algunos datos móviles) bloquean las conexiones directas entre navegadores. Probad con otra red. Si os pasa a menudo, se puede añadir un servidor TURN.
+
+## Probarla en local
+Cualquier servidor estático vale, por ejemplo `python -m http.server 8080` dentro de esta carpeta, y después abre `http://localhost:8080`.
+
+## Estructura
+- `index.html`, `css/style.css`: interfaz.
+- `js/engine.js`: reglas de la sala (lo que antes hacía el servidor; ahora lo ejecuta el host).
+- `js/net.js`: conexión P2P (host e invitados).
+- `js/app.js`: pantallas, estadísticas, gráficas, resumen, guardar y cargar, mando y atajos.
+- `vendor/`: PeerJS, Chart.js y el generador de QR (copias locales).
+- `helper/atajos.py` y `.github/workflows/atajos-exe.yml`: el programa de atajos y su compilación automática.

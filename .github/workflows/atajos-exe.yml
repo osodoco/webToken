@@ -1,0 +1,37 @@
+# Compila helper/atajos.py como atajos-cofres.exe y lo publica en "Releases".
+# Se ejecuta al crear una etiqueta atajos-v* o a mano desde la pestaña Actions.
+name: Compilar atajos-cofres.exe
+
+on:
+  push:
+    tags: ["atajos-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install pynput pyinstaller
+      - name: Compilar
+        run: pyinstaller --onefile --console --name atajos-cofres helper/atajos.py
+      - name: Subir como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: atajos-cofres
+          path: dist/atajos-cofres.exe
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('atajos-build-{0}', github.run_number) }}
+          name: Atajos de teclado (Windows)
+          body: Descarga atajos-cofres.exe, ábrelo y déjalo abierto mientras jugáis. Luego activa "Usar el programa de atajos" en Ajustes y teclas.
+          files: dist/atajos-cofres.exe
+          make_latest: true

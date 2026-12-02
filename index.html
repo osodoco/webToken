@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1628">
+<title>Fortnite Chest Tracker · Optimizador de token pirata</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='24' width='52' height='30' rx='4' fill='%23a0622d'/%3E%3Cpath d='M6 26c0-12 10-18 26-18s26 6 26 18z' fill='%23c47a35'/%3E%3Crect x='28' y='26' width='8' height='12' rx='2' fill='%23f5c542'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- SVG reutilizables (iconos originales) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a45"/><stop offset="1" stop-color="#7a4520"/></linearGradient>
+    <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#d79a16"/></linearGradient>
+    <symbol id="i-chest" viewBox="0 0 64 56">
+      <path d="M4 22C4 9 15 3 32 3s28 6 28 19z" fill="url(#gWood)" stroke="#3b220e" stroke-width="2.5"/>
+      <rect x="4" y="22" width="56" height="30" rx="3" fill="url(#gWood)" stroke="#3b220e" stroke-width="2.5"/>
+      <path d="M4 22h56M14 5v47M50 5v47" stroke="#5b6b7d" stroke-width="5"/>
+      <path d="M4 22h56" stroke="#3b220e" stroke-width="2"/>
+      <rect x="27" y="18" width="10" height="14" rx="2" fill="url(#gGold)" stroke="#3b220e" stroke-width="2"/>
+      <circle cx="32" cy="25" r="2" fill="#3b220e"/>
+    </symbol>
+    <symbol id="i-coin" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="29" fill="url(#gGold)" stroke="#8a5a06" stroke-width="3"/>
+      <circle cx="32" cy="32" r="22" fill="none" stroke="#a8740c" stroke-width="2" stroke-dasharray="3 3"/>
+      <path d="M32 16c-8 0-13 5-13 12 0 4 2 7 5 8v5h16v-5c3-1 5-4 5-8 0-7-5-12-13-12z" fill="#5a3b05"/>
+      <circle cx="27" cy="28" r="3.2" fill="#f5c542"/><circle cx="37" cy="28" r="3.2" fill="#f5c542"/>
+      <path d="M29 41v4M32 41v4M35 41v4" stroke="#f5c542" stroke-width="1.6"/>
+      <path d="M16 46l32-6M16 40l32 6" stroke="#5a3b05" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 64 64">
+      <rect x="27" y="2" width="10" height="6" rx="2" fill="#b9a6ff"/>
+      <circle cx="32" cy="36" r="25" fill="#2b2160" stroke="#b9a6ff" stroke-width="5"/>
+      <circle cx="32" cy="36" r="19" fill="#efeaff"/>
+      <path d="M32 36V23M32 36l9 6" stroke="#2b2160" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="32" cy="36" r="2.5" fill="#2b2160"/>
+    </symbol>
+    <symbol id="i-map" viewBox="0 0 80 64">
+      <path d="M4 10l18-6 18 6 18-6 18 6v48l-18 6-18-6-18 6-18-6z" fill="#e8d3a2" stroke="#a5824a" stroke-width="2"/>
+      <path d="M22 4v54M40 10v54M58 4v54" stroke="#cdb17a" stroke-width="1.5"/>
+      <path d="M12 46c8-4 10-14 20-14s10 10 20 6 10-14 16-18" fill="none" stroke="#8a5a2b" stroke-width="2" stroke-dasharray="3 3"/>
+      <path d="M62 14l6 6M68 14l-6 6" stroke="#b3261e" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-team" viewBox="0 0 64 64">
+      <circle cx="32" cy="22" r="9" fill="currentColor"/><path d="M16 48c0-9 7-15 16-15s16 6 16 15z" fill="currentColor"/>
+      <circle cx="15" cy="26" r="6" fill="currentColor" opacity=".8"/><path d="M3 46c0-6 5-10 11-10 2 0 4 .5 5.5 1.5C16 40 14 43 14 48H3z" fill="currentColor" opacity=".8"/>
+      <circle cx="49" cy="26" r="6" fill="currentColor" opacity=".8"/><path d="M61 46c0-6-5-10-11-10-2 0-4 .5-5.5 1.5C48 40 50 43 50 48h11z" fill="currentColor" opacity=".8"/>
+    </symbol>
+    <symbol id="i-history" viewBox="0 0 64 64">
+      <path d="M12 32a20 20 0 1 0 6-14" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+      <path d="M8 10v12h12" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M32 20v13l9 5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z" fill="url(#gGold)" stroke="#8a5a06" stroke-width="1.2"/></symbol>
+  </defs>
+</svg>
+
+<!-- ================= INICIO ================= -->
+<section id="landing" class="landing hidden">
+  <svg class="deco d1"><use href="#i-map"/></svg>
+  <svg class="deco d2"><use href="#i-coin"/></svg>
+  <div class="landing-card">
+    <svg class="landing-chest"><use href="#i-chest"/></svg>
+    <h1 class="title">Fortnite Chest Tracker</h1>
+    <div class="subtitle">Optimizador de token pirata</div>
+    <button id="createBtn" class="btn gold big">Crear sala</button>
+    <div class="or"><span>o únete con un código</span></div>
+    <form id="joinForm" class="join">
+      <input id="joinCode" maxlength="6" placeholder="CÓDIGO" autocomplete="off" spellcheck="false">
+      <button class="btn blue big" type="submit">Unirse</button>
+    </form>
+    <div id="recent" class="recent"></div>
+  </div>
+</section>
+
+<!-- ================= MANDO (móvil) ================= -->
+<section id="controller" class="controller hidden">
+  <div class="ctl-top"><span id="ctlName" class="ctl-name">—</span><span id="ctlStatus" class="live-mini">…</span></div>
+  <button id="ctlChest" class="ctl-chest">
+    <svg><use href="#i-chest"/></svg>
+    <b id="ctlCount">0</b>
+    <span>+1 COFRE</span>
+  </button>
+  <div class="ctl-bottom"><span id="ctlInfo" class="muted"></span><button id="ctlUndo" class="btn ghost">Deshacer</button></div>
+</section>
+
+<!-- ================= APP ================= -->
+<div id="app" class="app hidden">
+  <aside class="side" id="sideBar"></aside>
+
+  <div class="main">
+    <header class="head">
+      <div class="room-box">
+        <div class="lbl">Sala</div>
+        <div class="code" id="roomCode">······</div>
+        <button id="copyLink" class="btn ghost small">Copiar enlace</button>
+        <button id="leaveBtn" class="btn ghost small" title="Volver al inicio">Salir</button>
+      </div>
+      <div class="title-box">
+        <h1 class="title">Fortnite Chest Tracker</h1>
+        <div class="subtitle">Optimizador de token pirata</div>
+      </div>
+      <div class="live-box" id="liveBox">
+        <div class="live"><span class="rec"></span><span id="liveText">LOBBY</span></div>
+        <div class="live-sub" id="liveSub">sesión 0:00</div>
+      </div>
+    </header>
+
+    <div id="netBanner" class="banner hidden"></div>
+
+    <section id="controls" class="controls hidden">
+      <div class="row wrap">
+        <button id="chestBtn" class="chest-btn"><svg><use href="#i-chest"/></svg><span>+1 COFRE<small id="chestHint"></small></span></button>
+        <button id="undoBtn" class="btn ghost">Deshacer último<small id="undoHint"></small></button>
+        <button id="settingsBtn" class="btn ghost">⚙ Ajustes y teclas</button>
+        <button id="changeSlotBtn" class="btn ghost">Cambiar de perfil</button>
+        <span class="grow"></span>
+        <span id="helperPill" class="pill hidden"></span>
+      </div>
+      <div class="row wrap host-row hidden" id="hostControls">
+        <span class="tag">Host</span>
+        <button id="matchBtn" class="btn purple">▶ Empezar partida</button>
+        <button id="pauseBtn" class="btn gold-soft">⏸ Pausa</button>
+        <button id="saveBtn" class="btn ghost">💾 Guardar datos</button>
+        <button id="loadBtn" class="btn ghost">📂 Cargar datos</button>
+        <button id="newSessionBtn" class="btn ghost">Cerrar sesión y empezar otra</button>
+        <input type="file" id="loadInput" accept=".fnct,application/octet-stream" hidden>
+      </div>
+    </section>
+
+    <section id="statsView">
+      <div class="view-title">
+        <h2 id="viewTitle">Equipo</h2>
+        <button id="replayBtn" class="btn ghost small">▶ Resumen de la partida anterior</button>
+      </div>
+
+      <div class="kpis-main">
+        <div class="kcard blue">
+          <svg class="k-icon"><use href="#i-chest"/></svg><svg class="k-map"><use href="#i-map"/></svg>
+          <b id="kMatch">0</b><label>Cofres totales partida</label><span id="kMatchSub" class="k-sub"></span>
+        </div>
+        <div class="kcard purple">
+          <svg class="k-icon"><use href="#i-chest"/></svg><svg class="k-coin"><use href="#i-coin"/></svg>
+          <b id="kCpm">—</b><label>Cofres por minuto</label><span id="kCpmSub" class="k-sub"></span>
+        </div>
+        <div class="kcard gold" id="kEtaBox">
+          <svg class="k-icon"><use href="#i-clock"/></svg><svg class="k-map"><use href="#i-map"/></svg>
+          <b id="kEta">—</b><label>Tiempo estimado en partida</label><span id="kEtaSub" class="k-sub"></span>
+        </div>
+      </div>
+
+      <div class="kpis-small">
+        <div class="kmini"><label>Cofres totales sesión</label><b id="kTotal">0</b><span id="kTotalSub"></span></div>
+        <div class="kmini"><label>Media cofres/min sesión</label><b id="kAvg">—</b><span id="kAvgSub"></span></div>
+        <div class="kmini"><label>Partidas</label><b id="kMatches">0</b><span id="kMatchesSub"></span></div>
+      </div>
+
+      <div class="charts">
+        <div class="panel wide"><h3>Partida actual: cofres acumulados <span class="muted">vs. media histórica</span></h3><div class="cwrap"><canvas id="chCurve"></canvas></div></div>
+        <div class="panel"><svg class="p-icon"><use href="#i-chest"/></svg><h3>Cofres totales por partida</h3><div class="cwrap"><canvas id="chPerMatch"></canvas></div></div>
+        <div class="panel"><svg class="p-icon coin"><use href="#i-coin"/></svg><h3>Cofres por minuto por partida</h3><div class="cwrap"><canvas id="chCpm"></canvas></div></div>
+      </div>
+    </section>
+
+    <section id="historyView" class="hidden">
+      <div class="view-title"><h2>Historial</h2><span class="muted">Las partidas descartadas no cuentan para ninguna estadística ni para el tiempo estimado.</span></div>
+      <div class="panel"><h3>Comparativa de sesiones</h3><div class="cwrap"><canvas id="chSessions"></canvas></div><div id="sessionTable" class="table-wrap"></div></div>
+      <div id="historyList"></div>
+    </section>
+  </div>
+</div>
+
+<!-- Selección de perfil -->
+<div class="modal hidden" id="slotModal">
+  <div class="dialog">
+    <h2>¿Quién eres?</h2>
+    <p class="muted">El perfil 1 es el host (quien creó la sala).</p>
+    <div id="slotChoices" class="slot-choices"></div>
+    <button id="spectateBtn" class="btn ghost">Solo mirar</button>
+  </div>
+</div>
+
+<!-- Ajustes -->
+<div class="modal hidden" id="settingsModal">
+  <div class="dialog">
+    <h2>Ajustes del perfil</h2>
+    <label class="field">Nombre<input id="nameInput" maxlength="20"></label>
+    <div class="field">Tecla para sumar cofre <button id="bindChest" class="bind"></button></div>
+    <div class="field">Tecla para deshacer <button id="bindUndo" class="bind"></button></div>
+    <p class="muted small">Pulsa el botón y luego una tecla o un botón del ratón (rueda o laterales). Esc cancela.
+      Estas teclas funcionan cuando la web está en primer plano.</p>
+
+    <h3 class="sec">Mientras juegas</h3>
+    <p class="muted small">Con el juego en primer plano el navegador no recibe las teclas (es una protección de los navegadores). Tienes dos opciones:</p>
+    <div class="opt">
+      <b>1. Usa el móvil como mando</b> <span class="tag green">Sin instalar nada</span>
+      <p class="muted small">Escanea el código con el móvil: se abre un botón gigante que suma cofres a tu perfil.</p>
+      <div class="qr-row"><div id="qrBox" class="qr"></div><div class="grow"><input id="ctlLink" readonly><button id="copyCtl" class="btn ghost small">Copiar enlace del mando</button></div></div>
+    </div>
+    <div class="opt">
+      <b>2. Atajos de teclado en el PC</b> <span class="tag">Programa opcional</span>
+      <p class="muted small">Descarga y abre <code>atajos-cofres.exe</code> (no hace falta Python). Mientras esté abierto, tus teclas de arriba funcionarán aunque estés dentro del juego.</p>
+      <div class="row wrap"><a id="helperDl" class="btn ghost small" target="_blank" rel="noopener">Descargar atajos-cofres.exe</a>
+        <label class="switch"><input type="checkbox" id="helperToggle"> Usar el programa de atajos</label>
+        <span id="helperStatus" class="muted small"></span></div>
+    </div>
+
+    <div class="row"><span class="grow"></span><button id="settingsCancel" class="btn ghost">Cancelar</button><button id="settingsSave" class="btn purple">Guardar</button></div>
+  </div>
+</div>
+
+<!-- Resumen animado -->
+<div class="modal hidden" id="replayModal">
+  <div class="dialog wide">
+    <div class="row"><h2 id="replayTitle">Resumen</h2><span class="grow"></span><button id="replayAgain" class="btn ghost small">↻ Repetir</button><button id="replayClose" class="btn ghost small">✕</button></div>
+    <canvas id="replayCanvas" width="900" height="420"></canvas>
+    <div id="replayStats" class="replay-stats"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
